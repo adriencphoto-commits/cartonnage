@@ -1,5 +1,5 @@
 /* Garde l'application sur l'appareil. Internet d'abord (3 s au plus), sinon la copie enregistrée. */
-const V='cartonnage-18ec64a2b2',F=['./','manifest.webmanifest','capybara-180.png','capybara-192.png','capybara-512.png','capybara-rond-192.png','capybara-rond-512.png'];
+const V='cartonnage-f2f2db0655',F=['./','manifest.webmanifest','capybara-180.png','capybara-192.png','capybara-512.png','capybara-rond-192.png','capybara-rond-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('cartonnage-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET'||!q.url.startsWith(self.registration.scope))return;const nav=q.mode==='navigate',key=nav?'./':q;

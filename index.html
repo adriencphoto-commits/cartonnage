@@ -1120,6 +1120,8 @@ window.View3D=function(cv,onPick){
   const floor=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.2}));floor.receiveShadow=true;sc.add(floor);
   let root=null,tex=null,wasRaw=false,last=null,shut=null,groups={},S=null,th=-1.02,ph=.52,zoom=1,op=.45,ex=0,ctr=new T.Vector3(),rad=300,tick=0;
   const V=a=>new T.Vector3(...a);
+  /* pièces superposées : la normale ne suffit pas à les séparer, on donne la direction à la main */
+  const ECART={cadre:{'c-face':[0,-3.2,0],'c-bas':[0,-.2,-.9],'c-eg':[-.8,-.2,0],'c-ed':[.8,-.2,0],'c-dos':[0,2,0],'c-pied':[1.1,3.6,0]},corb:{cale:[0,0,-2.6]}},BRUT=/^c-(bas|eg|ed)$/;
   function build(s,raw){S=s;wasRaw=raw;if(root){sc.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>m.dispose())})}
     root=new T.Group();groups={};sc.add(root);const g=s.st.g,mt=c=>new T.MeshLambertMaterial({color:new T.Color(c).convertSRGBToLinear(),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
     const pt=raw||g.mo==='uni'?null:new T.CanvasTexture(Papers.tile(g.mo,g.ce,g.c2));if(pt){pt.wrapS=pt.wrapT=T.RepeatWrapping;pt.repeat.set(1/Papers.MM,1/Papers.MM);pt.encoding=T.sRGBEncoding;pt.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy())}if(tex)tex.dispose();tex=pt;
@@ -1129,13 +1131,13 @@ window.View3D=function(cv,onPick){
     for(const q of s.raw){const inn=q.sep||/^gorge|^c-(mont|tab)/.test(q.id),a=inn||q.poi===2?CI:CE,b=q.poi===1?CE:CI;let geo,ms;
       if(q.ring){geo=null}
       else{const sh=new T.Shape(q.out.map(p=>new T.Vector2(p[0],p[1])));q.holes.forEach(h=>(raw||!(h.mag||h.fix))&&sh.holes.push(new T.Path(h.pts.map(p=>new T.Vector2(p[0],p[1])))));
-        geo=new T.ExtrudeGeometry(sh,{depth:q.e,bevelEnabled:false,curveSegments:1});const c=geo.groups[0].count,o=geo.groups.slice(1);geo.clearGroups();geo.addGroup(0,c/2,0);geo.addGroup(c/2,c/2,1);o.forEach(x=>geo.addGroup(x.start,x.count,2));ms=[mt(b),mp(a),mt(ED||a)]}
+        geo=new T.ExtrudeGeometry(sh,{depth:q.e,bevelEnabled:false,curveSegments:1});const c=geo.groups[0].count,o=geo.groups.slice(1);geo.clearGroups();geo.addGroup(0,c/2,0);geo.addGroup(c/2,c/2,1);o.forEach(x=>geo.addGroup(x.start,x.count,2));ms=[mt(b),mp(a),mt(ED||a)];if(s.st.m==='cadre'&&BRUT.test(q.id))ms=[mt('#c9b48f'),mt('#c9b48f'),mt('#a8946f')]}
       for(const p of q.places){const m=new T.Group(),G=groups[p.part]||groups.corps,at=(s.parts[p.part]||{}).at||[0,0,0];let nrm=new T.Vector3().crossVectors(V(p.u),V(p.v));
         if(q.ring){const r=q.ring,cy=(R0,c)=>{const y=new T.CylinderGeometry(R0,R0,r.h,96,1,true);y.rotateX(Math.PI/2);y.translate(0,0,r.h/2);const uv=y.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(1,Math.round(2*Math.PI*R0/Papers.MM))*Papers.MM,uv.getY(i)*r.h);return new T.Mesh(y,mp(c))};m.add(cy(r.r+q.e,a),cy(r.r,b));for(const z of[0,r.h]){const y=new T.RingGeometry(r.r,r.r+q.e,96);y.translate(0,0,z);m.add(new T.Mesh(y,mt(ED||a)))}
           for(const z of[0,r.h]){const pt=[];for(let i=0;i<=96;i++)pt.push(new T.Vector3((r.r+q.e)*Math.cos(i*Math.PI/48),(r.r+q.e)*Math.sin(i*Math.PI/48),z));m.add(new T.Line(new T.BufferGeometry().setFromPoints(pt),ln))}
           m.position.set(p.o[0]-at[0],p.o[1]-at[1],p.o[2]-at[2]);nrm=new T.Vector3()}
         else{m.add(new T.Mesh(geo,ms),new T.LineSegments(new T.EdgesGeometry(geo,30),ln));m.matrixAutoUpdate=true;m.setRotationFromMatrix(new T.Matrix4().makeBasis(V(p.u),V(p.v),nrm));m.position.set(p.o[0]-at[0],p.o[1]-at[1],p.o[2]-at[2])}
-        m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.userData.id=q.id}});m.userData={id:q.id,home:m.position.clone(),n:q.sep?new T.Vector3(0,0,2.2):nrm};G.add(m)}}
+        m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.userData.id=q.id}});m.userData={id:q.id,home:m.position.clone(),n:q.sep?new T.Vector3(0,0,2.2):((ECART[s.st.m]||{})[q.id]?V(ECART[s.st.m][q.id]):nrm)};G.add(m)}}
     for(const f of s.papier||[]){const at=V((s.parts[f.part]||{}).at||[0,0,0]).negate(),m=new T.Group(),mat=mt(raw&&!f.col?'#b9b1a2':f.col||g.ce);let y;
       if(f.tube)y=new T.TubeGeometry(new T.CatmullRomCurve3(f.tube.map(V),false,'catmullrom',.25),40,f.r,10);else if(f.ball){y=new T.SphereGeometry(f.r,20,14);y.translate(...f.ball)}
       else if(f.strip){const pt=[],ix=[],w=V(f.w);f.strip.forEach((q,i)=>{pt.push(V(q).add(w),V(q).sub(w));if(i){const k=2*i;ix.push(k-2,k-1,k,k-1,k+1,k)}});y=new T.BufferGeometry().setFromPoints(pt);y.setIndex(ix);y.computeVertexNormals();for(const c of[0,1])m.add(new T.Line(new T.BufferGeometry().setFromPoints(pt.filter((_,i)=>i%2===c)),ln))}
@@ -1153,7 +1155,7 @@ window.View3D=function(cv,onPick){
     cam.aspect=w/h;const f=Math.tan(cam.fov*Math.PI/360),D=rad/Math.min(f,f*cam.aspect)*1.0/zoom+rad*.15;cam.near=Math.max(1,D-rad*4);cam.far=D+rad*12;
     cam.position.set(ctr.x+D*Math.cos(ph)*Math.cos(th),ctr.y+D*Math.cos(ph)*Math.sin(th),ctr.z+D*Math.sin(ph));cam.lookAt(ctr.x,ctr.y,ctr.z-rad*.12);cam.updateProjectionMatrix();R.render(sc,cam);if(!W&&api.marks){api.marks(ex?null:marks(w,h));api.tags(ex?tags(w,h):null)}}
   /* pièces écartées : pour chaque numéro, le centre à l'écran de l'exemplaire le plus proche de la caméra */
-  function tags(w,h){const best={};for(const id in groups)for(const m of groups[id].children){const u=m.userData;if(u.papier)continue;const c=new T.Box3().setFromObject(m).getCenter(new T.Vector3()),d=c.distanceTo(cam.position);if(!best[u.id]||d<best[u.id].d)best[u.id]={d,c}}
+  function tags(w,h){const best={};for(const id in groups)for(const m of groups[id].children){const u=m.userData;if(u.papier)continue;const B=new T.Box3().setFromObject(m),c=B.getCenter(new T.Vector3());if(u.id==='c-face')c.z=B.max.z-(S.st.p.cadre.bord||30)/2;if(u.id==='c-bas')c.z=B.min.z-S.ext[2]*.09;const d=c.distanceTo(cam.position);if(!best[u.id]||d<best[u.id].d)best[u.id]={d,c}}
     for(const id in best){const v=best[id].c.project(cam);best[id]={d:best[id].d,x:(v.x+1)*w/2,y:(1-v.y)*h/2}}return best}
   /* cotes : trois traits posés du côté de la caméra ; api.size = longueurs à montrer */
   function marks(w,h){const s=api.size,c=shut.getCenter(new T.Vector3()),g=rad*.09,sx=Math.cos(th)>0,sy=Math.sin(th)>0,z=shut.min.z,y=sy?last.max.y+g:last.min.y-g,x=sx?last.max.x+g:last.min.x-g,hx=sx?shut.min.x-g:shut.max.x+g,hy=sy?shut.max.y:shut.min.y,z0=z+(S.ext[2]-s[2])/2;
@@ -1178,7 +1180,7 @@ window.View3D=function(cv,onPick){
 'use strict';
 const $=i=>document.getElementById(i),fmt=Cart.fmt,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* à augmenter à chaque mise en ligne */
-const VERSION='1.21',DATEV='26 décembre 2026';
+const VERSION='1.22',DATEV='26 décembre 2026';
 const PH=matchMedia('(max-width:960px)');PH.addEventListener?.('change',()=>S&&tab());
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 let st=Cart.norm(null),S=null,pid=null,view=null,ui={tab:'3d',cot:true,open:45,ex:0,raw:false,mat:'carton',done:[],cut:[],step:0,q:{},vu:[],mo:-1,vt:{},pdf:{plan:true,carton:true,hab:false,tuto:false},det:{}},hist=[],hi=-1;
